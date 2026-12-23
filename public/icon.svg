@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Adeola Technologies">
+  <rect width="128" height="128" rx="28" fill="#0B2246" />
+  <rect x="6" y="6" width="116" height="116" rx="22" fill="none" stroke="#1D4ED8" stroke-width="4" />
+  <path d="M26 84L44 36H56L74 84H61L57.5 73H42.5L39 84H26ZM46 62H54L50 48L46 62Z" fill="#FFFFFF" />
+  <path d="M68 36H84C98 36 106 45 106 60C106 75 98 84 84 84H68V36ZM80 48V72H84C91 72 94 67 94 60C94 53 91 48 84 48H80Z" fill="#3B82F6" />
+</svg>

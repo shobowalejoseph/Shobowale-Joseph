@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        ('email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'shobowalejoseph7@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isIntInRange(val, min, max) {
+      return val is int && val >= min && val <= max;
+    }
+
+    // --- Entity Validation Blueprints (No existing() or diff() inside!) ---
+    function isValidPart(data) {
+      return data.sku is string && data.sku.size() >= 3 && data.sku.size() <= 32 && data.sku.matches('^[A-Z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 48 &&
+        data.category in ['Laptop', 'Desktop', 'Monitor', 'Phone', 'Audio', 'Printer', 'Flash Drive', 'Mouse', 'GPU', 'CPU', 'Motherboard', 'Memory', 'Storage', 'PSU', 'Cooling', 'Case'] &&
+        isIntInRange(data.priceCents, 100, 10000000) &&
+        isIntInRange(data.stock, 0, 100000) &&
+        isIntInRange(data.reserved, 0, 100000) &&
+        isIntInRange(data.lowStockThreshold, 0, 10000) &&
+        data.warehouseBin is string && data.warehouseBin.size() >= 2 && data.warehouseBin.size() <= 24 &&
+        data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 240 &&
+        data.specs is string && data.specs.size() >= 2 && data.specs.size() <= 200 &&
+        (!('restockEta' in data) || (data.restockEta is string && data.restockEta.size() <= 32)) &&
+        data.imageKey in [
+          'laptop_ultrabook', 'laptop_gaming', 'laptop_workstation', 'laptop_convertible',
+          'laptop_macbook', 'laptop_hp', 'laptop_dell', 'laptop_acer',
+          'desktop', 'desktop_mini', 'monitor',
+          'phone_iphone', 'phone_samsung', 'phone_tecno', 'phone_itel', 'phone_redmi',
+          'audio_zealot', 'audio_speaker', 'audio_earpod', 'audio_headset',
+          'printer_laser', 'printer_inkjet', 'flash_drive',
+          'mouse', 'gpu', 'cpu', 'motherboard', 'memory', 'storage', 'psu', 'cooling', 'case'
+        ] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPartCreateKeys(data) {
+      return data.keys().hasAll([
+        'sku', 'name', 'brand', 'category', 'priceCents', 'stock', 'reserved',
+        'lowStockThreshold', 'warehouseBin', 'summary', 'specs', 'imageKey', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'sku', 'name', 'brand', 'category', 'priceCents', 'stock', 'reserved',
+        'lowStockThreshold', 'warehouseBin', 'summary', 'specs', 'restockEta', 'imageKey', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidOrder(data) {
+      return data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 24 && data.orderNumber.matches('^SB-[0-9]{4,8}$') &&
+        data.buyerId is string && isValidId(data.buyerId) &&
+        data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 120 &&
+        data.recipientName is string && data.recipientName.size() >= 2 && data.recipientName.size() <= 80 &&
+        data.shippingAddress is string && data.shippingAddress.size() >= 5 && data.shippingAddress.size() <= 200 &&
+        data.status in ['confirmed', 'picking', 'shipped', 'delivered', 'cancelled'] &&
+        isIntInRange(data.itemCount, 1, 500) &&
+        isIntInRange(data.subtotalCents, 100, 50000000) &&
+        isIntInRange(data.shippingCents, 0, 50000) &&
+        isIntInRange(data.totalCents, 100, 50050000) &&
+        data.totalCents == data.subtotalCents + data.shippingCents &&
+        data.notes is string && data.notes.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderKeys(data) {
+      return data.keys().hasAll([
+        'orderNumber', 'buyerId', 'buyerEmail', 'recipientName', 'shippingAddress',
+        'status', 'itemCount', 'subtotalCents', 'shippingCents', 'totalCents', 'notes', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'orderNumber', 'buyerId', 'buyerEmail', 'recipientName', 'shippingAddress',
+        'status', 'itemCount', 'subtotalCents', 'shippingCents', 'totalCents', 'notes', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidOrderItem(data) {
+      return data.partId is string && isValidId(data.partId) &&
+        data.sku is string && data.sku.size() >= 3 && data.sku.size() <= 32 && data.sku.matches('^[A-Z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        isIntInRange(data.unitPriceCents, 100, 10000000) &&
+        isIntInRange(data.quantity, 1, 100) &&
+        isIntInRange(data.lineTotalCents, 100, 1000000000) &&
+        data.lineTotalCents == data.unitPriceCents * data.quantity &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOrderItemKeys(data) {
+      return data.keys().hasAll(['partId', 'sku', 'name', 'unitPriceCents', 'quantity', 'lineTotalCents', 'createdAt']) &&
+        data.keys().hasOnly(['partId', 'sku', 'name', 'unitPriceCents', 'quantity', 'lineTotalCents', 'createdAt']);
+    }
+
+    function isValidStockMovement(data) {
+      return data.partId is string && isValidId(data.partId) &&
+        data.sku is string && data.sku.size() >= 3 && data.sku.size() <= 32 && data.sku.matches('^[A-Z0-9\\-]+$') &&
+        data.partName is string && data.partName.size() >= 2 && data.partName.size() <= 100 &&
+        data.type in ['restock', 'order_reserve', 'order_fulfill', 'order_release', 'adjustment', 'seed'] &&
+        data.delta is int && data.delta >= -10000 && data.delta <= 10000 && data.delta != 0 &&
+        isIntInRange(data.resultingStock, 0, 100000) &&
+        data.reference is string && data.reference.size() >= 2 && data.reference.size() <= 80 &&
+        data.actorId is string && isValidId(data.actorId) &&
+        data.actorLabel is string && data.actorLabel.size() >= 2 && data.actorLabel.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStockMovementKeys(data) {
+      return data.keys().hasAll([
+        'partId', 'sku', 'partName', 'type', 'delta', 'resultingStock',
+        'reference', 'actorId', 'actorLabel', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'partId', 'sku', 'partName', 'type', 'delta', 'resultingStock',
+        'reference', 'actorId', 'actorLabel', 'createdAt'
+      ]);
+    }
+
+    function isValidTermsAcceptance(data) {
+      return data.userId is string && isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 120 &&
+        data.termsVersion is string && data.termsVersion.size() >= 8 && data.termsVersion.size() <= 32 && data.termsVersion.matches('^AD-TC-[0-9]{4}-[0-9]{2}$') &&
+        data.accepted is bool && data.accepted == true &&
+        data.acceptedAt is timestamp;
+    }
+
+    function isValidTermsAcceptanceKeys(data) {
+      return data.keys().hasAll(['userId', 'userName', 'userEmail', 'termsVersion', 'accepted', 'acceptedAt']) &&
+        data.keys().hasOnly(['userId', 'userName', 'userEmail', 'termsVersion', 'accepted', 'acceptedAt']);
+    }
+
+    // --- Admin RBAC Marker Collection ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Per-User Terms & Conditions Acceptance Records (PII Protected) ---
+    match /termsAcceptances/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidTermsAcceptanceKeys(incoming()) &&
+        isValidTermsAcceptance(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().accepted == true &&
+        incoming().acceptedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidTermsAcceptance(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().accepted == true &&
+        incoming().acceptedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['userName', 'termsVersion', 'acceptedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- Public Hardware Parts Catalog (Zero PII) ---
+    match /parts/{partId} {
+      allow get: if isValidId(partId);
+      allow list: if resource.data.stock >= 0;
+
+      allow create: if isAdmin() &&
+        isValidId(partId) &&
+        isValidPartCreateKeys(incoming()) &&
+        isValidPart(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(partId) &&
+        isValidPart(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin can modify all non-immutable catalog & stock fields
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'brand', 'category', 'priceCents', 'stock', 'reserved',
+            'lowStockThreshold', 'warehouseBin', 'summary', 'specs', 'restockEta', 'imageKey', 'updatedAt'
+          ])) ||
+          // Tier 2: Verified Buyer placing an order may only reserve available units (exact conservation)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'reserved', 'updatedAt']) &&
+            incoming().stock < existing().stock &&
+            incoming().stock >= 0 &&
+            incoming().reserved == existing().reserved + (existing().stock - incoming().stock))
+        );
+
+      allow delete: if isAdmin() && isValidId(partId);
+    }
+
+    // --- Private Orders Collection (PII Protected) ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().buyerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.buyerId == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(orderId) &&
+        isValidOrderKeys(incoming()) &&
+        isValidOrder(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().buyerEmail == request.auth.token.email &&
+        incoming().status == 'confirmed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().buyerEmail == existing().buyerEmail &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin can advance fulfillment lifecycle or update notes
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+          // Tier 2: Owner can cancel ONLY before picking begins (terminal state lock enforced)
+          (existing().buyerId == request.auth.uid &&
+            existing().status == 'confirmed' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      // Immutable line items subcollection (Master Gate + authoritative part price/sku verification)
+      match /items/{itemId} {
+        allow get: if isSignedIn() && isValidId(orderId) && isValidId(itemId) && (
+          isAdmin() || get(/databases/$(database)/documents/orders/$(orderId)).data.buyerId == request.auth.uid
+        );
+        allow list: if isSignedIn() && isValidId(orderId) && (
+          isAdmin() || get(/databases/$(database)/documents/orders/$(orderId)).data.buyerId == request.auth.uid
+        );
+        allow create: if isVerified() &&
+          isValidId(orderId) &&
+          isValidId(itemId) &&
+          isValidOrderItemKeys(incoming()) &&
+          isValidOrderItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          getAfter(/databases/$(database)/documents/orders/$(orderId)).data.buyerId == request.auth.uid &&
+          exists(/databases/$(database)/documents/parts/$(incoming().partId)) &&
+          get(/databases/$(database)/documents/parts/$(incoming().partId)).data.priceCents == incoming().unitPriceCents &&
+          get(/databases/$(database)/documents/parts/$(incoming().partId)).data.sku == incoming().sku;
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Append-Only Stock Movement Audit Ledger ---
+    match /stockMovements/{movementId} {
+      allow get: if isSignedIn() && isValidId(movementId) && (isAdmin() || existing().actorId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.actorId == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(movementId) &&
+        isValidStockMovementKeys(incoming()) &&
+        isValidStockMovement(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/parts/$(incoming().partId)) && (
+          isAdmin() ||
+          (incoming().type == 'order_reserve' && incoming().delta < 0)
+        );
+
+      allow update, delete: if false;
+    }
+  }
+}

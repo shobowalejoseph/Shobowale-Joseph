@@ -1,0 +1,439 @@
+{
+  "entities": {
+    "Part": {
+      "title": "Part",
+      "description": "Public computer hardware component catalog item with real-time warehouse stock levels and bin location. Contains zero PII.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique uppercase hardware stock-keeping unit identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display product title."
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "description": "Hardware manufacturer name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Laptop", "Desktop", "Monitor", "Phone", "Audio", "Printer", "Flash Drive", "Mouse", "GPU", "CPU", "Motherboard", "Memory", "Storage", "PSU", "Cooling", "Case"],
+          "description": "Component or system category."
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Unit price in USD cents (100 to 10000000)."
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available unreserved units on hand (0 to 100000)."
+        },
+        "reserved": {
+          "type": "integer",
+          "description": "Units allocated to active confirmed orders (0 to 100000)."
+        },
+        "lowStockThreshold": {
+          "type": "integer",
+          "description": "Reorder alert threshold (0 to 10000)."
+        },
+        "warehouseBin": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "description": "Physical warehouse aisle and bin code."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240,
+          "description": "Concise hardware description."
+        },
+        "specs": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Key technical specification summary separated by middots."
+        },
+        "restockEta": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional estimated restock date when inventory is low or depleted."
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": [
+            "laptop_ultrabook",
+            "laptop_gaming",
+            "laptop_workstation",
+            "laptop_convertible",
+            "laptop_macbook",
+            "laptop_hp",
+            "laptop_dell",
+            "laptop_acer",
+            "desktop",
+            "desktop_mini",
+            "monitor",
+            "phone_iphone",
+            "phone_samsung",
+            "phone_tecno",
+            "phone_itel",
+            "phone_redmi",
+            "audio_zealot",
+            "audio_speaker",
+            "audio_earpod",
+            "audio_headset",
+            "printer_laser",
+            "printer_inkjet",
+            "flash_drive",
+            "mouse",
+            "gpu",
+            "cpu",
+            "motherboard",
+            "memory",
+            "storage",
+            "psu",
+            "cooling",
+            "case"
+          ],
+          "description": "Key mapping to local product imagery or geometric hardware illustration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when part was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest inventory or spec update."
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "brand",
+        "category",
+        "priceCents",
+        "stock",
+        "reserved",
+        "lowStockThreshold",
+        "warehouseBin",
+        "summary",
+        "specs",
+        "imageKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer hardware order header containing shipping PII restricted to owner and admins.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^SB-[0-9]{4,8}$",
+          "description": "Human-readable order reference number."
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the buyer."
+        },
+        "buyerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified email of the buyer (PII)."
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Full name for delivery (PII)."
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200,
+          "description": "Destination street address (PII)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "picking", "shipped", "delivered", "cancelled"],
+          "description": "Fulfillment lifecycle status."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total quantity of units ordered (1 to 500)."
+        },
+        "subtotalCents": {
+          "type": "integer",
+          "description": "Order line subtotal in USD cents."
+        },
+        "shippingCents": {
+          "type": "integer",
+          "description": "Shipping fee in USD cents."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Grand total in USD cents (subtotal + shipping)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional delivery or PO reference note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of order creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest status update."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "buyerId",
+        "buyerEmail",
+        "recipientName",
+        "shippingAddress",
+        "status",
+        "itemCount",
+        "subtotalCents",
+        "shippingCents",
+        "totalCents",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Immutable line item inside an order subcollection.",
+      "type": "object",
+      "properties": {
+        "partId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID of the ordered part document."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Snapshot SKU at order time."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Snapshot product name at order time."
+        },
+        "unitPriceCents": {
+          "type": "integer",
+          "description": "Unit price in USD cents at order time."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Ordered quantity (1 to 100)."
+        },
+        "lineTotalCents": {
+          "type": "integer",
+          "description": "Line total in USD cents (unitPriceCents * quantity)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when line item was recorded."
+        }
+      },
+      "required": [
+        "partId",
+        "sku",
+        "name",
+        "unitPriceCents",
+        "quantity",
+        "lineTotalCents",
+        "createdAt"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Append-only audit log entry tracking every inventory delta.",
+      "type": "object",
+      "properties": {
+        "partId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID of the affected part."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Part SKU snapshot."
+        },
+        "partName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Part name snapshot."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["restock", "order_reserve", "order_fulfill", "order_release", "adjustment", "seed"],
+          "description": "Reason category for stock change."
+        },
+        "delta": {
+          "type": "integer",
+          "description": "Signed quantity change (-10000 to 10000, non-zero)."
+        },
+        "resultingStock": {
+          "type": "integer",
+          "description": "Available stock count after applying the delta."
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Order number, PO reference, or adjustment note."
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who executed the change."
+        },
+        "actorLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name or role label of the actor."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the movement."
+        }
+      },
+      "required": [
+        "partId",
+        "sku",
+        "partName",
+        "type",
+        "delta",
+        "resultingStock",
+        "reference",
+        "actorId",
+        "actorLabel",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed RBAC marker document granting warehouse admin privileges.",
+      "type": "object",
+      "properties": {
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin privilege was granted."
+        }
+      },
+      "required": ["grantedAt"]
+    },
+    "TermsAcceptance": {
+      "title": "TermsAcceptance",
+      "description": "Per-user personalized Terms & Conditions acceptance record stored after sign-in.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user accepting the terms."
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name recorded on the user agreement (PII)."
+        },
+        "userEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified email recorded on the user agreement (PII)."
+        },
+        "termsVersion": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32,
+          "pattern": "^AD-TC-[0-9]{4}-[0-9]{2}$",
+          "description": "Version reference of the Terms & Conditions accepted."
+        },
+        "accepted": {
+          "type": "boolean",
+          "description": "Whether the user explicitly accepted the terms."
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user accepted the terms."
+        }
+      },
+      "required": ["userId", "userName", "userEmail", "termsVersion", "accepted", "acceptedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role marker documents (read-own only, never client writable)."
+    },
+    "/termsAcceptances/{uid}": {
+      "schema": { "$ref": "#/entities/TermsAcceptance" },
+      "description": "Per-user Terms & Conditions acceptance records restricted to owner and admins."
+    },
+    "/parts/{partId}": {
+      "schema": { "$ref": "#/entities/Part" },
+      "description": "Public computer hardware catalog with live stock and reserved quantities."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer order headers containing PII, restricted to buyer and admin."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Immutable line items belonging to a parent order."
+    },
+    "/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Append-only ledger of all stock additions, reservations, fulfillments, and adjustments."
+    }
+  }
+}
